@@ -26,10 +26,12 @@ from werkzeug.utils import secure_filename
 # ─── App Configuration ────────────────────────────────────────────────────────
 
 app = Flask(__name__)
-app.secret_key = secrets.token_hex(32)          # Change in production
+app.secret_key = os.environ.get('SECRET_KEY', secrets.token_hex(32))
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB upload limit
-app.config['UPLOAD_FOLDER'] = 'uploads'
-app.config['DATABASE'] = 'auriora_osusu.db'
+
+_on_vercel = bool(os.environ.get('VERCEL'))
+app.config['UPLOAD_FOLDER'] = '/tmp/uploads' if _on_vercel else 'uploads'
+app.config['DATABASE'] = '/tmp/auriora_osusu.db' if _on_vercel else 'auriora_osusu.db'
 ALLOWED_EXTENSIONS = {'csv', 'pdf', 'jpg', 'jpeg', 'png'}
 
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -1360,6 +1362,10 @@ def api_group_performance():
     return jsonify([dict(g) for g in groups])
 
 # ─── Entry Point ──────────────────────────────────────────────────────────────
+
+# Initialise DB on Vercel cold start (filesystem is fresh each time)
+if _on_vercel:
+    init_db()
 
 if __name__ == '__main__':
     print("=" * 60)
