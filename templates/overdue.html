@@ -1,0 +1,67 @@
+{% extends "base_admin.html" %}
+{% block title %}Overdue Loans{% endblock %}
+{% block page_title %}Overdue Loans & Collection{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <div class="overdue-count">
+    {% if overdue_list %}
+      <span class="badge-red-lg">{{ overdue_list | length }} overdue loan(s) requiring action</span>
+    {% else %}
+      <span class="badge-green-lg">No overdue loans — portfolio is healthy!</span>
+    {% endif %}
+  </div>
+  <form method="POST" action="{{ url_for('mark_missed') }}">
+    <button type="submit" class="btn-outline"
+      onclick="return confirm('Mark all past-due pending payments as missed?')">
+      Mark Past-Due as Missed
+    </button>
+  </form>
+</div>
+
+{% for row in overdue_list %}
+<div class="overdue-card">
+  <div class="overdue-card-header">
+    <div class="overdue-borrower">
+      <span class="overdue-name">{{ row.full_name }}</span>
+      <span class="overdue-phone">{{ row.phone or '—' }}</span>
+    </div>
+    <div class="overdue-meta">
+      <span class="risk-badge risk-{{ row.risk_label | lower if row.risk_label else 'low' }}">
+        {{ row.risk_label or 'Low' }} Risk
+      </span>
+      <span class="badge-red">{{ row.missed_count }} payment(s) missed</span>
+    </div>
+    <div class="overdue-amounts">
+      <div>
+        <span class="amount-label">Overdue Amount</span>
+        <span class="amount-value red">₦{{ "{:,.0f}".format(row.overdue_amt or 0) }}</span>
+      </div>
+      <div>
+        <span class="amount-label">Outstanding Balance</span>
+        <span class="amount-value">₦{{ "{:,.0f}".format(row.outstanding or 0) }}</span>
+      </div>
+    </div>
+    <div class="overdue-actions">
+      <a href="{{ url_for('borrower_profile', bid=row.borrower_id) }}" class="btn-sm">
+        View Profile
+      </a>
+      <a href="{{ url_for('repayments', loan_id=row.loan_id) }}" class="btn-sm green">
+        Record Payment
+      </a>
+    </div>
+  </div>
+
+  <div class="collection-strategy">
+    <div class="strategy-label">🤖 AI Collection Strategy</div>
+    <div class="strategy-text">{{ strategies.get(row.loan_id, 'No strategy available.') }}</div>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="card-body empty-state large">
+    No overdue loans found. Your portfolio is healthy!
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

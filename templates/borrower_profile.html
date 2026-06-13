@@ -1,0 +1,175 @@
+{% extends "base_admin.html" %}
+{% block title %}{{ borrower.full_name }}{% endblock %}
+{% block page_title %}Borrower Profile{% endblock %}
+
+{% block content %}
+<div class="profile-header">
+  <div class="profile-avatar">{{ borrower.full_name[0] }}</div>
+  <div class="profile-info">
+    <h2>{{ borrower.full_name }}</h2>
+    <p>{{ borrower.business_name or 'No business name' }} &bull; {{ borrower.phone or 'No phone' }}</p>
+    <span class="risk-badge risk-{{ borrower.risk_label | lower if borrower.risk_label else 'low' }} large">
+      Risk: {{ borrower.risk_label or 'Low' }} ({{ borrower.risk_score or 0 }}/100)
+    </span>
+  </div>
+  <div class="profile-actions">
+    <a href="{{ url_for('borrowers') }}" class="btn-outline">← Back</a>
+  </div>
+</div>
+
+<div class="profile-grid">
+
+  <!-- Personal Details -->
+  <div class="card">
+    <div class="card-header"><h3>Personal Details</h3></div>
+    <div class="card-body">
+      <dl class="detail-list">
+        <dt>Phone</dt><dd>{{ borrower.phone or '—' }}</dd>
+        <dt>Email</dt><dd>{{ borrower.email or '—' }}</dd>
+        <dt>Address</dt><dd>{{ borrower.address or '—' }}</dd>
+        <dt>ID Type</dt><dd>{{ borrower.id_type or '—' }}</dd>
+        <dt>ID Number</dt><dd>{{ borrower.id_number or '—' }}</dd>
+        <dt>Business</dt><dd>{{ borrower.business_name or '—' }}</dd>
+        <dt>Business Type</dt><dd>{{ borrower.business_type or '—' }}</dd>
+        <dt>Monthly Income</dt><dd>₦{{ "{:,.0f}".format(borrower.monthly_income or 0) }}</dd>
+        <dt>Registered</dt><dd>{{ borrower.created_at[:10] }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <!-- AI Insight Panel -->
+  <div class="card executive-panel">
+    <div class="card-header">
+      <h3>🤖 AI Loan Officer Note</h3>
+      <button class="btn-sm" onclick="refreshInsight({{ borrower.id }})">Refresh</button>
+    </div>
+    <div class="card-body" id="insightBox">
+      <pre class="insight-pre">{{ insight }}</pre>
+    </div>
+  </div>
+
+  <!-- Risk Breakdown -->
+  <div class="card">
+    <div class="card-header"><h3>Risk Assessment</h3></div>
+    <div class="card-body">
+      <div class="risk-meter">
+        <div class="risk-bar" style="width: {{ risk.score }}%"
+             data-level="{{ risk.label }}"></div>
+      </div>
+      <p class="risk-score-label">Score: {{ risk.score }}/100 – {{ risk.label }}</p>
+      <ul class="risk-notes">
+        {% for note in risk.notes %}
+          <li>{{ note }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- Loan History -->
+  <div class="card">
+    <div class="card-header"><h3>Loan History</h3></div>
+    <div class="card-body table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Loan #</th><th>Principal</th><th>Total Due</th><th>Repaid</th><th>Outstanding</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for l in loans %}
+          <tr>
+            <td>L{{ l.id }}</td>
+            <td>₦{{ "{:,.0f}".format(l.principal) }}</td>
+            <td>₦{{ "{:,.0f}".format(l.total_due) }}</td>
+            <td>₦{{ "{:,.0f}".format(l.amount_repaid) }}</td>
+            <td>₦{{ "{:,.0f}".format(l.outstanding or 0) }}</td>
+            <td>
+              <span class="status-badge status-{{ l.status }}">{{ l.status | capitalize }}</span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="empty-state">No loans on record.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Repayment Schedule -->
+  <div class="card">
+    <div class="card-header"><h3>Repayment Schedule</h3></div>
+    <div class="card-body table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Due Date</th><th>Amount Due</th><th>Amount Paid</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for s in schedule %}
+          <tr>
+            <td>{{ s.due_date }}</td>
+            <td>₦{{ "{:,.0f}".format(s.amount_due) }}</td>
+            <td>₦{{ "{:,.0f}".format(s.amount_paid) }}</td>
+            <td>
+              <span class="status-badge status-{{ s.status }}">{{ s.status | capitalize }}</span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty-state">No schedule found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Guarantors -->
+  <div class="card">
+    <div class="card-header"><h3>Guarantors</h3></div>
+    <div class="card-body">
+      {% if guarantors %}
+        {% for g in guarantors %}
+        <div class="guarantor-card">
+          <strong>{{ g.full_name }}</strong>
+          <span class="detail">{{ g.relationship }} &bull; {{ g.phone or '—' }}</span>
+          <span class="detail">ID: {{ g.id_type }} {{ g.id_number or '—' }}</span>
+          {% if not g.is_verified %}
+            <span class="badge-red">Unverified</span>
+          {% else %}
+            <span class="badge-green">Verified</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="empty-state">No guarantors registered.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Documents -->
+  <div class="card">
+    <div class="card-header"><h3>Documents</h3></div>
+    <div class="card-body">
+      {% if documents %}
+        {% for d in documents %}
+        <div class="doc-row">
+          <span class="doc-icon">📄</span>
+          <span>{{ d.doc_type | replace('_', ' ') | title }} — {{ d.filename }}</span>
+          <span class="doc-date">{{ d.uploaded_at[:10] }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="empty-state">No documents uploaded.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+function refreshInsight(borrowerId) {
+  fetch(`/admin/ai-insights/generate/${borrowerId}`, { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('insightBox').innerHTML =
+        `<pre class="insight-pre">${data.insight}</pre>`;
+    });
+}
+</script>
+{% endblock %}

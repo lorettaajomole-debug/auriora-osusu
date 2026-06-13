@@ -1,0 +1,221 @@
+{% extends "base_admin.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Executive Dashboard{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- ── KPI Cards ─────────────────────────────────────────────────────────── -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Active Loans</div>
+    <div class="kpi-value">{{ summary.total_loans }}</div>
+    <div class="kpi-sub">Currently running</div>
+  </div>
+  <div class="kpi-card gold">
+    <div class="kpi-label">Total Disbursed</div>
+    <div class="kpi-value">₦{{ "{:,.0f}".format(summary.total_disbursed) }}</div>
+    <div class="kpi-sub">All time</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">Total Repaid</div>
+    <div class="kpi-value">₦{{ "{:,.0f}".format(summary.total_repaid) }}</div>
+    <div class="kpi-sub">Collected</div>
+  </div>
+  <div class="kpi-card blue">
+    <div class="kpi-label">Outstanding</div>
+    <div class="kpi-value">₦{{ "{:,.0f}".format(summary.total_outstanding) }}</div>
+    <div class="kpi-sub">Remaining to collect</div>
+  </div>
+  <div class="kpi-card {% if summary.overdue_count > 0 %}red{% endif %}">
+    <div class="kpi-label">Overdue Loans</div>
+    <div class="kpi-value">{{ summary.overdue_count }}</div>
+    <div class="kpi-sub">Need immediate action</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Repayment Rate</div>
+    <div class="kpi-value">{{ summary.repayment_rate }}%</div>
+    <div class="kpi-sub">Overall performance</div>
+  </div>
+  <div class="kpi-card {% if summary.high_risk > 0 %}red{% endif %}">
+    <div class="kpi-label">High-Risk Borrowers</div>
+    <div class="kpi-value">{{ summary.high_risk }}</div>
+    <div class="kpi-sub">Require review</div>
+  </div>
+  <div class="kpi-card gold">
+    <div class="kpi-label">Portfolio Health</div>
+    <div class="kpi-value">{{ summary.portfolio_health }}</div>
+    <div class="kpi-sub">Overall grade</div>
+  </div>
+</div>
+
+<!-- ── Pending Applications Alert ───────────────────────────────────────── -->
+{% if pending_apps > 0 %}
+<div class="alert alert-warning">
+  <strong>{{ pending_apps }} loan application(s) awaiting review.</strong>
+  <a href="{{ url_for('applications') }}" class="btn-sm">Review Now</a>
+</div>
+{% endif %}
+
+<!-- ── Two-Column Layout ─────────────────────────────────────────────────── -->
+<div class="dashboard-grid">
+
+  <!-- Chart: Disbursement vs Repayment Trend -->
+  <div class="card">
+    <div class="card-header">
+      <h3>Weekly Disbursement vs Repayment</h3>
+    </div>
+    <div class="card-body">
+      <canvas id="trendChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- AI Executive Summary -->
+  <div class="card executive-panel">
+    <div class="card-header">
+      <h3>🤖 AI Executive Summary</h3>
+      <span class="badge-time">{{ summary.generated_at }}</span>
+    </div>
+    <div class="card-body">
+      <div class="summary-stats">
+        <span>Borrowers: <strong>{{ summary.total_borrowers }}</strong></span>
+        <span>Health: <strong class="health-{{ summary.portfolio_health | lower }}">{{ summary.portfolio_health }}</strong></span>
+      </div>
+      <div class="recommendations-list">
+        <p class="rec-title">Recommended Actions:</p>
+        {% for rec in summary.recommendations %}
+          <div class="rec-item">▶ {{ rec }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Overdue Loans Table -->
+  <div class="card">
+    <div class="card-header">
+      <h3>⚠️ Overdue Loans</h3>
+      <a href="{{ url_for('overdue') }}" class="btn-sm">View All</a>
+    </div>
+    <div class="card-body">
+      {% if overdue_loans %}
+      <table class="data-table">
+        <thead>
+          <tr><th>Borrower</th><th>Missed</th><th>Overdue (₦)</th><th>Risk</th></tr>
+        </thead>
+        <tbody>
+          {% for row in overdue_loans %}
+          <tr>
+            <td>{{ row.full_name }}</td>
+            <td><span class="badge-red">{{ row.missed_count }}</span></td>
+            <td>₦{{ "{:,.0f}".format(row.overdue_amt or 0) }}</td>
+            <td><span class="risk-badge risk-{{ row.risk_label | lower }}">{{ row.risk_label }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="empty-state">No overdue loans at this time.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- High Risk Borrowers -->
+  <div class="card">
+    <div class="card-header">
+      <h3>🚨 High Risk Borrowers</h3>
+      <a href="{{ url_for('ai_insights') }}" class="btn-sm">AI Analysis</a>
+    </div>
+    <div class="card-body">
+      {% if high_risk_borrowers %}
+      <table class="data-table">
+        <thead>
+          <tr><th>Borrower</th><th>Score</th><th>Level</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for b in high_risk_borrowers %}
+          <tr>
+            <td>{{ b.full_name }}</td>
+            <td>{{ b.risk_score }}/100</td>
+            <td><span class="risk-badge risk-{{ b.risk_label | lower }}">{{ b.risk_label }}</span></td>
+            <td><a href="{{ url_for('borrower_profile', bid=b.id) }}" class="btn-xs">View</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="empty-state">No high-risk borrowers detected.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent Repayments -->
+  <div class="card">
+    <div class="card-header">
+      <h3>💳 Recent Repayments</h3>
+      <a href="{{ url_for('repayments') }}" class="btn-sm">View All</a>
+    </div>
+    <div class="card-body">
+      {% if recent_repayments %}
+      <table class="data-table">
+        <thead>
+          <tr><th>Borrower</th><th>Amount</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+          {% for r in recent_repayments %}
+          <tr>
+            <td>{{ r.full_name }}</td>
+            <td class="green-text">₦{{ "{:,.0f}".format(r.amount) }}</td>
+            <td>{{ r.paid_at[:10] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="empty-state">No repayments recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Draw the weekly disbursement vs repayment line chart
+const ctx = document.getElementById('trendChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: {{ chart_weeks | safe }},
+    datasets: [
+      {
+        label: 'Disbursed (₦)',
+        data: {{ chart_disbursed | safe }},
+        borderColor: '#f0c040',
+        backgroundColor: 'rgba(240,192,64,0.1)',
+        tension: 0.4,
+        fill: true
+      },
+      {
+        label: 'Repaid (₦)',
+        data: {{ chart_repaid | safe }},
+        borderColor: '#22c55e',
+        backgroundColor: 'rgba(34,197,94,0.1)',
+        tension: 0.4,
+        fill: true
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { labels: { color: '#ccc' } } },
+    scales: {
+      x: { ticks: { color: '#999' }, grid: { color: '#333' } },
+      y: { ticks: { color: '#999' }, grid: { color: '#333' } }
+    }
+  }
+});
+</script>
+{% endblock %}

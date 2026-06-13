@@ -1,0 +1,99 @@
+{% extends "base_admin.html" %}
+{% block title %}Groups{% endblock %}
+{% block page_title %}Group & Agent Management{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <div class="toolbar-info">{{ groups | length }} lending group(s)</div>
+  <button class="btn-primary" onclick="toggleModal('addGroupModal')">+ Add Group</button>
+</div>
+
+<!-- Groups Grid -->
+<div class="groups-grid">
+  {% for g in groups %}
+  <div class="group-card">
+    <div class="group-card-header">
+      <h3>{{ g.name }}</h3>
+      <span class="perf-badge {% if g.performance >= 80 %}green{% elif g.performance >= 50 %}yellow{% else %}red{% endif %}">
+        {{ g.performance | int }}% Performance
+      </span>
+    </div>
+    <div class="group-details">
+      <div class="group-stat">
+        <span class="stat-label">Members</span>
+        <span class="stat-value">{{ g.member_count }}</span>
+      </div>
+      <div class="group-stat">
+        <span class="stat-label">Meeting Day</span>
+        <span class="stat-value">{{ g.meeting_day or '—' }}</span>
+      </div>
+      <div class="group-stat">
+        <span class="stat-label">Location</span>
+        <span class="stat-value">{{ g.location or '—' }}</span>
+      </div>
+      <div class="group-stat">
+        <span class="stat-label">Agent</span>
+        <span class="stat-value">{{ g.agent_name or 'Unassigned' }}</span>
+      </div>
+    </div>
+    {% if g.description %}
+    <p class="group-desc">{{ g.description }}</p>
+    {% endif %}
+    <div class="performance-bar">
+      <div class="perf-fill" style="width: {{ g.performance | int }}%"></div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="card-body empty-state">No groups created yet.</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Add Group Modal -->
+<div class="modal-overlay" id="addGroupModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Create Lending Group</h3>
+      <button class="modal-close" onclick="toggleModal('addGroupModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('add_group') }}" class="modal-form">
+      <div class="form-group">
+        <label>Group Name *</label>
+        <input type="text" name="name" placeholder="e.g. Oshodi Market Women Circle" required />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Meeting Day</label>
+          <select name="meeting_day">
+            <option value="">Select…</option>
+            <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+            <option>Thursday</option><option>Friday</option><option>Saturday</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Assigned Agent</label>
+          <select name="agent_id">
+            <option value="">Unassigned</option>
+            {% for a in agents %}
+              <option value="{{ a.id }}">{{ a.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Location / Zone</label>
+        <input type="text" name="location" placeholder="Market or area name" />
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea name="description" rows="2"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" onclick="toggleModal('addGroupModal')">Cancel</button>
+        <button type="submit" class="btn-primary">Create Group</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

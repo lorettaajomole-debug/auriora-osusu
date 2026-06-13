@@ -1,0 +1,143 @@
+{% extends "base_admin.html" %}
+{% block title %}Loan Applications{% endblock %}
+{% block page_title %}Loan Applications{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <div class="toolbar-info">{{ applications | length }} total application(s)</div>
+  <button class="btn-primary" onclick="toggleModal('newAppModal')">+ New Application</button>
+</div>
+
+<!-- Applications Table -->
+<div class="card">
+  <div class="card-body table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Borrower</th>
+          <th>Amount (₦)</th>
+          <th>Duration</th>
+          <th>Purpose</th>
+          <th>Risk</th>
+          <th>Status</th>
+          <th>Submitted</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in applications %}
+        <tr>
+          <td>APP-{{ a.id }}</td>
+          <td>
+            <strong>{{ a.full_name }}</strong><br/>
+            <small>{{ a.phone }}</small>
+          </td>
+          <td>₦{{ "{:,.0f}".format(a.amount_requested) }}</td>
+          <td>{{ a.duration_weeks }} wks</td>
+          <td>{{ a.purpose or '—' }}</td>
+          <td>
+            <span class="risk-badge risk-{{ a.risk_label | lower if a.risk_label else 'low' }}">
+              {{ a.risk_label or 'Low' }}
+            </span>
+          </td>
+          <td>
+            <span class="status-badge status-{{ a.status }}">{{ a.status | capitalize }}</span>
+          </td>
+          <td>{{ a.submitted_at[:10] }}</td>
+          <td>
+            {% if a.status == 'pending' %}
+              <form method="POST" action="{{ url_for('approve_application', app_id=a.id) }}"
+                    style="display:inline">
+                <button type="submit" class="btn-xs green"
+                  onclick="return confirm('Approve this loan application?')">Approve</button>
+              </form>
+              <button class="btn-xs red" onclick="showReject({{ a.id }})">Reject</button>
+            {% else %}
+              <span class="text-muted">{{ a.reviewed_by_name or '—' }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="empty-state">No applications found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Rejection Modal -->
+<div class="modal-overlay" id="rejectModal">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3>Reject Application</h3>
+      <button class="modal-close" onclick="toggleModal('rejectModal')">✕</button>
+    </div>
+    <form method="POST" id="rejectForm">
+      <div class="form-group">
+        <label>Reason for Rejection</label>
+        <textarea name="reason" rows="3" placeholder="Explain why this application is being rejected…" required></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" onclick="toggleModal('rejectModal')">Cancel</button>
+        <button type="submit" class="btn-danger">Confirm Rejection</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- New Application Modal (admin-created) -->
+<div class="modal-overlay" id="newAppModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Create Loan Application</h3>
+      <button class="modal-close" onclick="toggleModal('newAppModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('applications') }}" class="modal-form">
+      <div class="form-group">
+        <label>Borrower *</label>
+        <select name="borrower_id" required>
+          <option value="">Select borrower…</option>
+          {% for b in borrowers %}
+            <option value="{{ b.id }}">{{ b.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Loan Amount (₦) *</label>
+          <input type="number" name="amount_requested" min="1000" required />
+        </div>
+        <div class="form-group">
+          <label>Duration (weeks) *</label>
+          <input type="number" name="duration_weeks" value="12" min="4" max="52" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Loan Product</label>
+        <select name="product_id">
+          <option value="">Default</option>
+          {% for p in products %}
+            <option value="{{ p.id }}">{{ p.name }} ({{ p.interest_rate }}% / {{ p.duration_weeks }}wks)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Purpose</label>
+        <textarea name="purpose" rows="2" placeholder="What is the loan for?"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" onclick="toggleModal('newAppModal')">Cancel</button>
+        <button type="submit" class="btn-primary">Submit Application</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function showReject(appId) {
+  document.getElementById('rejectForm').action = `/admin/applications/reject/${appId}`;
+  toggleModal('rejectModal');
+}
+</script>
+{% endblock %}

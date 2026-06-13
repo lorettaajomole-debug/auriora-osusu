@@ -1,0 +1,139 @@
+{% extends "base_borrower.html" %}
+{% block title %}My Account{% endblock %}
+
+{% block content %}
+<div class="borrower-page">
+
+  <div class="welcome-banner">
+    <h2>Welcome, {{ session.name }}!</h2>
+    <p>Here is a summary of your account with Auriora Osusu.</p>
+  </div>
+
+  {% if not borrower %}
+  <div class="info-card">
+    <p>Your borrower profile is being set up by our team. Please check back soon or
+       <a href="{{ url_for('support') }}">contact support</a>.</p>
+  </div>
+  {% else %}
+
+  <!-- Active Loan Summary (only borrower's own data) -->
+  {% if active_loan %}
+  <div class="my-loan-card">
+    <h3>Your Active Loan</h3>
+    <div class="loan-stats">
+      <div class="loan-stat">
+        <div class="lstat-label">Loan Amount</div>
+        <div class="lstat-value">₦{{ "{:,.0f}".format(active_loan.principal) }}</div>
+      </div>
+      <div class="loan-stat">
+        <div class="lstat-label">Amount Repaid</div>
+        <div class="lstat-value green">₦{{ "{:,.0f}".format(active_loan.amount_repaid) }}</div>
+      </div>
+      <div class="loan-stat">
+        <div class="lstat-label">Balance Remaining</div>
+        <div class="lstat-value">₦{{ "{:,.0f}".format(active_loan.outstanding or 0) }}</div>
+      </div>
+      <div class="loan-stat">
+        <div class="lstat-label">Loan Status</div>
+        <div class="lstat-value">
+          <span class="status-badge status-{{ active_loan.status }}">
+            {{ active_loan.status | capitalize }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress bar showing repayment progress -->
+    {% set progress = ((active_loan.amount_repaid / active_loan.total_due) * 100) | int %}
+    <div class="repay-progress">
+      <div class="progress-label">Repayment Progress: {{ progress }}%</div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width: {{ progress }}%"></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Repayment Schedule (own loan only) -->
+  {% if schedule %}
+  <div class="card borrower-card">
+    <h3>Your Repayment Schedule</h3>
+    <table class="b-table">
+      <thead>
+        <tr>
+          <th>Due Date</th>
+          <th>Amount Due</th>
+          <th>Paid</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in schedule %}
+        <tr class="{% if s.status in ('missed','late') %}row-overdue{% elif s.status == 'paid' %}row-paid{% endif %}">
+          <td>{{ s.due_date }}</td>
+          <td>₦{{ "{:,.0f}".format(s.amount_due) }}</td>
+          <td>₦{{ "{:,.0f}".format(s.amount_paid) }}</td>
+          <td>
+            <span class="status-badge status-{{ s.status }}">{{ s.status | capitalize }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- Application Status -->
+  {% if not active_loan %}
+  <div class="card borrower-card">
+    <h3>Loan Application</h3>
+    {% for loan in loans %}
+      {% if loan.status in ('pending', 'approved', 'active') %}
+      <div class="app-status-card">
+        <p>You have a loan with status:
+          <span class="status-badge status-{{ loan.status }}">{{ loan.status | capitalize }}</span>
+        </p>
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% if not loans %}
+    <p>You have no active loan. <a href="{{ url_for('apply_loan') }}">Apply now</a>.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Notifications -->
+  {% if notifications %}
+  <div class="card borrower-card">
+    <h3>Notifications</h3>
+    {% for n in notifications %}
+    <div class="notification-item type-{{ n.type }}">
+      <span class="notif-icon">
+        {% if n.type == 'warning' or n.type == 'overdue' %}⚠️{% else %}ℹ️{% endif %}
+      </span>
+      <span class="notif-msg">{{ n.message }}</span>
+      <span class="notif-date">{{ n.created_at[:10] }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Quick Links -->
+  <div class="quick-links">
+    <a href="{{ url_for('apply_loan') }}" class="qlink-card">
+      <span class="qlink-icon">📋</span>
+      <span>Apply for Loan</span>
+    </a>
+    <a href="{{ url_for('upload_documents') }}" class="qlink-card">
+      <span class="qlink-icon">📄</span>
+      <span>Upload Documents</span>
+    </a>
+    <a href="{{ url_for('support') }}" class="qlink-card">
+      <span class="qlink-icon">💬</span>
+      <span>Contact Support</span>
+    </a>
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,198 @@
+{% extends "base_admin.html" %}
+{% block title %}AI Insights{% endblock %}
+{% block page_title %}AI Intelligence & Analytics{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Action Buttons -->
+<div class="toolbar">
+  <span class="toolbar-info">AI-generated insights using rule-based intelligence</span>
+  <div class="toolbar-actions">
+    <form method="POST" action="{{ url_for('refresh_all_risks') }}" style="display:inline">
+      <button type="submit" class="btn-primary">🔄 Refresh All Risk Scores</button>
+    </form>
+  </div>
+</div>
+
+<!-- Executive Summary -->
+<div class="card executive-panel wide">
+  <div class="card-header">
+    <h3>🤖 AI Executive Business Summary</h3>
+    <span class="badge-time">{{ summary.generated_at }}</span>
+  </div>
+  <div class="card-body">
+    <div class="exec-stats-grid">
+      <div class="exec-stat">
+        <div class="exec-stat-label">Portfolio Health</div>
+        <div class="exec-stat-value health-{{ summary.portfolio_health | lower }}">
+          {{ summary.portfolio_health }}
+        </div>
+      </div>
+      <div class="exec-stat">
+        <div class="exec-stat-label">Repayment Rate</div>
+        <div class="exec-stat-value">{{ summary.repayment_rate }}%</div>
+      </div>
+      <div class="exec-stat">
+        <div class="exec-stat-label">Active Borrowers</div>
+        <div class="exec-stat-value">{{ summary.total_borrowers }}</div>
+      </div>
+      <div class="exec-stat">
+        <div class="exec-stat-label">High Risk</div>
+        <div class="exec-stat-value red">{{ summary.high_risk }}</div>
+      </div>
+      <div class="exec-stat">
+        <div class="exec-stat-label">Overdue Loans</div>
+        <div class="exec-stat-value {% if summary.overdue_count > 0 %}red{% endif %}">
+          {{ summary.overdue_count }}
+        </div>
+      </div>
+      <div class="exec-stat">
+        <div class="exec-stat-label">Outstanding</div>
+        <div class="exec-stat-value">₦{{ "{:,.0f}".format(summary.total_outstanding) }}</div>
+      </div>
+    </div>
+
+    <div class="recommendations-panel">
+      <h4>Strategic Recommendations</h4>
+      {% for rec in summary.recommendations %}
+        <div class="rec-item-large">
+          <span class="rec-icon">▶</span>
+          <span>{{ rec }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Two panels side by side -->
+<div class="insights-grid">
+
+  <!-- High Risk Borrowers -->
+  <div class="card">
+    <div class="card-header">
+      <h3>🚨 High Risk Borrowers</h3>
+    </div>
+    <div class="card-body">
+      {% if risky_borrowers %}
+        {% for b in risky_borrowers %}
+        <div class="risk-borrower-row">
+          <div class="rbr-info">
+            <strong>{{ b.full_name }}</strong>
+            <span>{{ b.business_name or b.business_type or 'N/A' }}</span>
+          </div>
+          <div class="rbr-score">
+            <span class="risk-badge risk-{{ b.risk_label | lower }}">{{ b.risk_label }}</span>
+            <span class="risk-num">{{ b.risk_score }}/100</span>
+          </div>
+          <div class="rbr-actions">
+            <button class="btn-xs" onclick="generateBorrowerInsight({{ b.id }}, this)">
+              AI Note
+            </button>
+            <a href="{{ url_for('borrower_profile', bid=b.id) }}" class="btn-xs">Profile</a>
+          </div>
+        </div>
+        <div class="insight-result" id="insight-{{ b.id }}" style="display:none"></div>
+        {% endfor %}
+      {% else %}
+        <p class="empty-state">No high-risk borrowers detected.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Underperforming Groups -->
+  <div class="card">
+    <div class="card-header">
+      <h3>📉 Underperforming Groups</h3>
+    </div>
+    <div class="card-body">
+      {% if weak_groups %}
+        {% for g in weak_groups %}
+        <div class="weak-group-row">
+          <div>
+            <strong>{{ g.name }}</strong>
+            <span class="detail">{{ g.members }} members &bull; Agent: {{ g.agent_name or 'Unassigned' }}</span>
+          </div>
+          <span class="perf-badge red">{{ g.performance | int }}% performance</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="empty-state">All groups are performing above threshold.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Generate Borrower Insight Tool -->
+  <div class="card">
+    <div class="card-header"><h3>🔍 Generate Borrower AI Note</h3></div>
+    <div class="card-body">
+      <div class="form-group">
+        <label>Select Borrower</label>
+        <select id="borrowerSelect">
+          <option value="">Choose a borrower…</option>
+          {% for b in borrowers %}
+            <option value="{{ b.id }}">{{ b.full_name }} ({{ b.risk_label or 'Low' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn-primary" onclick="generateFromSelect()">Generate AI Note</button>
+      <div class="card" id="generatedInsight" style="margin-top:1rem;display:none">
+        <div class="card-body">
+          <pre class="insight-pre" id="insightOutput"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent AI Insights Log -->
+  <div class="card">
+    <div class="card-header"><h3>📝 Recent AI Insight Log</h3></div>
+    <div class="card-body table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Category</th><th>Insight (excerpt)</th><th>Generated</th></tr>
+        </thead>
+        <tbody>
+          {% for i in recent_insights %}
+          <tr>
+            <td><span class="badge-neutral">{{ i.category }}</span></td>
+            <td>{{ i.insight[:80] }}…</td>
+            <td>{{ i.generated_at[:16] }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="empty-state">No insights generated yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function generateBorrowerInsight(borrowerId, btn) {
+  btn.textContent = '…';
+  fetch(`/admin/ai-insights/generate/${borrowerId}`, { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      const box = document.getElementById(`insight-${borrowerId}`);
+      box.style.display = 'block';
+      box.innerHTML = `<pre class="insight-pre">${data.insight}</pre>`;
+      btn.textContent = 'Refresh';
+    });
+}
+
+function generateFromSelect() {
+  const borrowerId = document.getElementById('borrowerSelect').value;
+  if (!borrowerId) return alert('Please select a borrower.');
+  fetch(`/admin/ai-insights/generate/${borrowerId}`, { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('generatedInsight').style.display = 'block';
+      document.getElementById('insightOutput').textContent = data.insight;
+    });
+}
+</script>
+{% endblock %}

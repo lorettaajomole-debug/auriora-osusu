@@ -1,0 +1,78 @@
+{% extends "base_admin.html" %}
+{% block title %}Upload Data{% endblock %}
+{% block page_title %}CSV Data Upload{% endblock %}
+
+{% block content %}
+<div class="upload-page">
+
+  <div class="card">
+    <div class="card-header"><h3>Upload CSV File</h3></div>
+    <div class="card-body">
+      <form method="POST" enctype="multipart/form-data" action="{{ url_for('upload_data') }}">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Data Type *</label>
+            <select name="upload_type" required>
+              <option value="">Select type…</option>
+              <option value="borrowers" {% if upload_type=='borrowers' %}selected{% endif %}>Borrowers</option>
+              <option value="repayments" {% if upload_type=='repayments' %}selected{% endif %}>Repayments</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>CSV File *</label>
+            <input type="file" name="file" accept=".csv" required />
+          </div>
+        </div>
+
+        <div class="upload-notes">
+          <strong>Borrowers CSV columns:</strong>
+          full_name, phone, email, business_name, business_type, monthly_income<br/>
+          <strong>Repayments CSV columns:</strong>
+          loan_id, amount, payment_method, paid_at
+        </div>
+
+        <div class="toolbar">
+          <button type="submit" name="import_now" value="0" class="btn-outline">
+            Preview Only
+          </button>
+          {% if preview %}
+          <button type="submit" name="import_now" value="1" class="btn-primary">
+            Confirm Import
+          </button>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if preview %}
+  <div class="card">
+    <div class="card-header">
+      <h3>Preview (first 5 rows)</h3>
+      <span class="badge-neutral">{{ columns | length }} columns detected</span>
+    </div>
+    <div class="card-body table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            {% for col in columns %}
+            <th>{{ col }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in preview %}
+          <tr>
+            {% for col in columns %}
+            <td>{{ row.get(col, '—') }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

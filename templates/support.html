@@ -1,0 +1,31 @@
+{% extends "base_borrower.html" %}
+{% block title %}Contact Support{% endblock %}
+
+{% block content %}
+<div class="borrower-page">
+  <div class="page-heading">
+    <h2>Contact Support</h2>
+    <p>Send us a message and our team will respond within 24 hours.</p>
+  </div>
+
+  <div class="card borrower-card">
+    <form method="POST" action="{{ url_for('support') }}" class="borrower-form">
+      <div class="form-group">
+        <label>Your Message</label>
+        <textarea name="message" rows="5"
+          placeholder="Describe your question or issue clearly…" required></textarea>
+      </div>
+      <button type="submit" class="btn-green">Send Message</button>
+    </form>
+  </div>
+
+  <div class="card borrower-card">
+    <h3>Other Ways to Reach Us</h3>
+    <ul class="contact-list">
+      <li>📞 Call us: <strong>0800-AURIORA</strong></li>
+      <li>📍 Visit: Our office is open Monday–Friday, 9am–5pm</li>
+      <li>💬 WhatsApp: Ask your group agent for the number</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

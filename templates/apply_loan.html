@@ -1,0 +1,70 @@
+{% extends "base_borrower.html" %}
+{% block title %}Apply for Loan{% endblock %}
+
+{% block content %}
+<div class="borrower-page">
+  <div class="page-heading">
+    <h2>Loan Application</h2>
+    <p>Fill out the form below to apply for a loan from Auriora Osusu.</p>
+  </div>
+
+  {% if existing %}
+  <div class="info-card warning">
+    <p>You already have a pending or active application. You cannot apply again until it is resolved.</p>
+    <a href="{{ url_for('borrower_dashboard') }}" class="btn-green">Back to Dashboard</a>
+  </div>
+  {% else %}
+
+  <div class="card borrower-card">
+    <form method="POST" action="{{ url_for('apply_loan') }}" class="borrower-form">
+
+      <div class="form-group">
+        <label>Loan Product</label>
+        <select name="product_id">
+          <option value="">Standard Loan</option>
+          {% for p in products %}
+            <option value="{{ p.id }}">
+              {{ p.name }} – up to ₦{{ "{:,.0f}".format(p.max_amount) }},
+              {{ p.interest_rate }}% interest, {{ p.duration_weeks }} weeks
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Loan Amount (₦) *</label>
+        <input type="number" name="amount" min="2000" max="500000" placeholder="e.g. 20000" required />
+        <small>Minimum ₦2,000 — Maximum ₦500,000</small>
+      </div>
+
+      <div class="form-group">
+        <label>Repayment Duration (weeks) *</label>
+        <select name="duration_weeks">
+          <option value="4">4 weeks (1 month)</option>
+          <option value="8">8 weeks (2 months)</option>
+          <option value="12" selected>12 weeks (3 months)</option>
+          <option value="16">16 weeks (4 months)</option>
+          <option value="24">24 weeks (6 months)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Purpose of Loan *</label>
+        <textarea name="purpose" rows="3"
+          placeholder="What will you use the loan for? e.g. to buy stock for my food stall"
+          required></textarea>
+      </div>
+
+      <div class="form-note">
+        <strong>Important:</strong> By submitting this form you agree that your application
+        will be reviewed by our loan officers. You will be contacted within 3–5 business days.
+        All repayments must be made on schedule to maintain good standing.
+      </div>
+
+      <button type="submit" class="btn-green btn-full">Submit Application</button>
+    </form>
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}

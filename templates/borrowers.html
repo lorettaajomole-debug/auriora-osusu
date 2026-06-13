@@ -1,0 +1,151 @@
+{% extends "base_admin.html" %}
+{% block title %}Borrowers{% endblock %}
+{% block page_title %}Borrower Management{% endblock %}
+
+{% block content %}
+<!-- Search & Filter Bar -->
+<div class="toolbar">
+  <form method="GET" class="search-form">
+    <input type="text" name="q" placeholder="Search name, phone, business…"
+           value="{{ request.args.get('q','') }}" />
+    <select name="risk">
+      <option value="">All Risk Levels</option>
+      <option value="Low" {% if request.args.get('risk')=='Low' %}selected{% endif %}>Low</option>
+      <option value="Medium" {% if request.args.get('risk')=='Medium' %}selected{% endif %}>Medium</option>
+      <option value="High" {% if request.args.get('risk')=='High' %}selected{% endif %}>High</option>
+      <option value="Critical" {% if request.args.get('risk')=='Critical' %}selected{% endif %}>Critical</option>
+    </select>
+    <button type="submit" class="btn-primary">Search</button>
+    <a href="{{ url_for('borrowers') }}" class="btn-outline">Clear</a>
+  </form>
+  <button class="btn-primary" onclick="toggleModal('addBorrowerModal')">+ Add Borrower</button>
+</div>
+
+<!-- Borrowers Table -->
+<div class="card">
+  <div class="card-body table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Full Name</th>
+          <th>Phone</th>
+          <th>Business</th>
+          <th>Group</th>
+          <th>Agent</th>
+          <th>Risk</th>
+          <th>Joined</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in borrowers %}
+        <tr>
+          <td>{{ b.id }}</td>
+          <td><strong>{{ b.full_name }}</strong></td>
+          <td>{{ b.phone or '—' }}</td>
+          <td>{{ b.business_name or '—' }}</td>
+          <td>{{ b.group_name or '—' }}</td>
+          <td>{{ b.agent_name or '—' }}</td>
+          <td>
+            <span class="risk-badge risk-{{ b.risk_label | lower if b.risk_label else 'low' }}">
+              {{ b.risk_label or 'Low' }}
+            </span>
+          </td>
+          <td>{{ b.created_at[:10] }}</td>
+          <td>
+            <a href="{{ url_for('borrower_profile', bid=b.id) }}" class="btn-xs">Profile</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="empty-state">No borrowers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Borrower Modal -->
+<div class="modal-overlay" id="addBorrowerModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Register New Borrower</h3>
+      <button class="modal-close" onclick="toggleModal('addBorrowerModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('add_borrower') }}" class="modal-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" name="full_name" required />
+        </div>
+        <div class="form-group">
+          <label>Phone</label>
+          <input type="tel" name="phone" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" />
+        </div>
+        <div class="form-group">
+          <label>Monthly Income (₦)</label>
+          <input type="number" name="monthly_income" min="0" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Home Address</label>
+        <textarea name="address" rows="2"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>ID Type</label>
+          <select name="id_type">
+            <option value="">Select…</option>
+            <option>NIN</option><option>Voters Card</option>
+            <option>Passport</option><option>Driver's License</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>ID Number</label>
+          <input type="text" name="id_number" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Business Name</label>
+          <input type="text" name="business_name" />
+        </div>
+        <div class="form-group">
+          <label>Business Type</label>
+          <input type="text" name="business_type" placeholder="e.g. Food Trader" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Group</label>
+          <select name="group_id">
+            <option value="">None</option>
+            {% for g in groups %}
+              <option value="{{ g.id }}">{{ g.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Agent</label>
+          <select name="agent_id">
+            <option value="">None</option>
+            {% for a in agents %}
+              <option value="{{ a.id }}">{{ a.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" onclick="toggleModal('addBorrowerModal')">Cancel</button>
+        <button type="submit" class="btn-primary">Register Borrower</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

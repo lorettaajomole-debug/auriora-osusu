@@ -1,0 +1,117 @@
+{% extends "base_admin.html" %}
+{% block title %}Repayments{% endblock %}
+{% block page_title %}Repayment Tracking{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <!-- Filter by loan -->
+  <form method="GET" class="search-form">
+    <select name="loan_id" onchange="this.form.submit()">
+      <option value="">All Loans</option>
+      {% for l in loans %}
+        <option value="{{ l.id }}" {% if selected_loan == l.id|string %}selected{% endif %}>
+          L{{ l.id }} – {{ l.full_name }} (₦{{ "{:,.0f}".format(l.principal) }})
+        </option>
+      {% endfor %}
+    </select>
+  </form>
+  <button class="btn-primary" onclick="toggleModal('recordModal')">+ Record Payment</button>
+</div>
+
+<!-- Repayment Schedule Table -->
+<div class="card">
+  <div class="card-body table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Borrower</th>
+          <th>Due Date</th>
+          <th>Amount Due (₦)</th>
+          <th>Amount Paid (₦)</th>
+          <th>Balance (₦)</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in schedule %}
+        <tr class="{% if s.status in ('missed','late') %}row-overdue{% elif s.status == 'paid' %}row-paid{% endif %}">
+          <td>{{ s.id }}</td>
+          <td>{{ s.full_name }}</td>
+          <td>{{ s.due_date }}</td>
+          <td>₦{{ "{:,.0f}".format(s.amount_due) }}</td>
+          <td>₦{{ "{:,.0f}".format(s.amount_paid) }}</td>
+          <td>₦{{ "{:,.0f}".format([s.amount_due - s.amount_paid, 0] | max) }}</td>
+          <td>
+            <span class="status-badge status-{{ s.status }}">{{ s.status | capitalize }}</span>
+          </td>
+          <td>
+            {% if s.status != 'paid' %}
+            <button class="btn-xs green"
+              onclick="openPayment({{ s.id }}, {{ s.amount_due - s.amount_paid }})">
+              Pay
+            </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="empty-state">No schedule entries. Select a loan above.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Record Payment Modal -->
+<div class="modal-overlay" id="recordModal">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3>Record Payment</h3>
+      <button class="modal-close" onclick="toggleModal('recordModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('record_repayment') }}" class="modal-form">
+      <input type="hidden" name="schedule_id" id="scheduleIdInput" />
+      <div class="form-group">
+        <label>Amount Received (₦) *</label>
+        <input type="number" name="amount" id="paymentAmountInput" min="1" required />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select name="payment_method">
+            <option value="cash">Cash</option>
+            <option value="transfer">Bank Transfer</option>
+            <option value="pos">POS</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Collected By (Agent)</label>
+          <select name="agent_id">
+            <option value="">Not specified</option>
+            {% for a in agents %}
+              <option value="{{ a.id }}">{{ a.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <input type="text" name="notes" placeholder="Optional notes" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-outline" onclick="toggleModal('recordModal')">Cancel</button>
+        <button type="submit" class="btn-primary">Record Payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openPayment(scheduleId, balance) {
+  document.getElementById('scheduleIdInput').value = scheduleId;
+  document.getElementById('paymentAmountInput').value = balance.toFixed(2);
+  toggleModal('recordModal');
+}
+</script>
+{% endblock %}
